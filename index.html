@@ -107,6 +107,7 @@ async function payOrder(sn,oid){
   }
   log("doPay没链接, 去H5订单手动付款 order_sn="+sn);
 }
+var BAD={},LASTID=null;
 var CAPTCHA=["极验","拼图","滑块","验证码","captcha","人机","安全验证"];
 var LIMIT=["限购","已达上限","没有资格","无资格","实名","已购买"];
 function hasAny(s,w){s=String(s||"");for(var i=0;i<w.length;i++)if(s.indexOf(w[i])>=0)return w[i];return null}
@@ -132,10 +133,10 @@ async function lockLoop(){
           var rows2=rowsOf(lst2);
           if(rows2.length&&!firstRowLogged){firstRowLogged=true;log("寄售首行字段 "+Object.keys(rows2[0]).join(","))}
           var hit=null;
-          for(var i=0;i<rows2.length;i++){var p=num(rows2[i].price!=null?rows2[i].price:(rows2[i].sale_price!=null?rows2[i].sale_price:rows2[i].min_price),NaN);if(!isNaN(p)&&p<=CFG.target){hit=rows2[i];hit._p=p;break}}
+          for(var i=0;i<rows2.length;i++){var p=num(rows2[i].price!=null?rows2[i].price:(rows2[i].sale_price!=null?rows2[i].sale_price:rows2[i].min_price),NaN);if(!isNaN(p)&&p<=CFG.target&&!(BAD[rows2[i].id||rows2[i].market_goods_id]>Date.now())){hit=rows2[i];hit._p=p;break}}
           if(rows2.length){var fp=num(rows2[0].price!=null?rows2[0].price:rows2[0].min_price,NaN);if(!isNaN(fp))$("floorView").textContent="¥"+fp}
           if(!hit)log("#"+sent+" 寄售"+rows2.length+"件 无≤¥"+CFG.target+" 继续");
-          else{log("#"+sent+" 命中 ¥"+hit._p+" market_goods_id="+(hit.id||hit.market_goods_id)+" 下单");order=await api("/order/pay/CreateMarketOrder",{market_goods_id:hit.id||hit.market_goods_id,pay_type:4,pay_way:"huifu"})}
+          else{log("#"+sent+" 命中 ¥"+hit._p+" market_goods_id="+(hit.id||hit.market_goods_id)+" 下单");LASTID=hit.id||hit.market_goods_id;order=await api("/order/pay/CreateMarketOrder",{market_goods_id:hit.id||hit.market_goods_id,pay_type:4,pay_way:"huifu"})}
         }
       }
       latSum+=Date.now()-shot;
@@ -146,7 +147,7 @@ async function lockLoop(){
           log("★★ 锁到第"+got+"件 order_sn="+(d.order_sn||d.order_number)+" order_id="+d.order_id);
           await payOrder(d.order_sn||d.order_number,d.order_id);
         }else{
-          fails++;
+          fails++;if(LASTID)BAD[LASTID]=Date.now()+30000;
           var isFreq=order.status===403||order.status===429||/频繁|太火爆|稍后再试|重复/.test(msg);
           if(isFreq)freq++;
           log("下单失败 code="+code+" "+msg+" 已发"+sent+" 失败"+fails+" 频繁"+freq);
