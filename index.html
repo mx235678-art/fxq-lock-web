@@ -1,0 +1,188 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>XQ艺术捡漏</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fdf7f5;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#2b1215}
+.wrap{max-width:520px;margin:0 auto;padding:14px 16px 170px}
+.head{display:flex;align-items:flex-start}.head .t{flex:1}.head h1{margin:0;font-size:22px}.head .sub{color:#bfa0a3;font-size:12px;margin-top:2px}
+.clockbox{text-align:right}.sale{color:#d97706;font-size:15px;font-weight:bold}.clock{color:#d97706;font-size:20px;font-weight:bold;font-variant-numeric:tabular-nums}
+.stat{display:flex;background:#fff0f0;padding:12px;margin-top:10px}.stat>div{flex:1}.lab{color:#bfa0a3;font-size:11px}.val{font-size:16px;font-weight:bold;margin-top:2px}
+.card{background:#fff;padding:12px;margin-top:10px}.cardhead{display:flex;align-items:center}.ic{color:#a61e1e;font-weight:bold}.ct{font-weight:bold;font-size:15px;flex:1;margin-left:4px}.rt{color:#bfa0a3;font-size:11px}
+.inp{width:100%;border:0;background:#fdf7f5;padding:11px 10px;font-size:14px;margin-top:8px;color:#2b1215}
+.row{display:flex;gap:8px;margin-top:8px}.row>div{flex:1}
+button{border:0;cursor:pointer;font-size:15px;height:44px;flex:1}.bred{background:#c92a2a;color:#fff;font-weight:bold}.blight{background:#fff0f0;color:#a61e1e;font-weight:bold}.bdark{background:#881337;color:#fff;font-weight:bold}
+.logcard{background:#fff0f0;padding:12px;margin-top:10px}.loghead{display:flex}.loghead b{color:#881337;font-size:14px;flex:1}.live{color:#bfa0a3;font-size:12px}
+#logView{height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:12px;color:#966267;margin-top:6px;line-height:1.5}
+.bottom{position:fixed;left:0;right:0;bottom:0;background:#fffbeb;padding:10px 12px;max-width:520px;margin:0 auto}
+.bottom .big{width:100%;height:48px;font-size:16px}.hint{color:#bfa0a3;font-size:11px;text-align:center;margin-top:8px}
+</style></head><body><div class="wrap">
+<div class="head"><div class="t"><h1>XQ艺术</h1><div class="sub">二级市场捡漏 · 单标签</div></div>
+<div class="clockbox"><div class="sale">捡漏</div><div class="clock" id="clock">--:--:--</div></div></div>
+<div class="stat"><div><div class="lab">状态</div><div class="val" id="statusView" style="color:#c92a2a">● 离线</div></div>
+<div><div class="lab">地板价</div><div class="val" id="floorView">--</div></div><div><div class="lab">已锁到</div><div class="val" id="gotView" style="color:#c92a2a">0</div></div></div>
+<div class="card"><div class="cardhead"><span class="ic">◎</span><span class="ct">市场</span><span class="rt">分区/藏品自动拉取</span></div>
+<div class="row"><div><div class="lab">分区</div><select class="inp" id="zoneSel"><option value="2">活动市场</option><option value="1">秒转</option><option value="1">实物市场</option></select></div>
+<div><div class="lab">系列</div><select class="inp" id="seriesSel"><option value="">全部区</option></select></div></div>
+<div class="lab" style="margin-top:8px">藏品（登录自动拉，地板价排序）</div>
+<select class="inp" id="goodsSel"><option value="">先登录拉藏品</option></select>
+<div class="row"><div><div class="lab">目标价 ¥（≤此价锁）</div><input class="inp" id="targetPrice" inputmode="decimal" placeholder="如 1"></div>
+<div><div class="lab">数量</div><input class="inp" id="qty" value="1" inputmode="numeric"></div>
+<div><div class="lab">间隔 ms</div><input class="inp" id="gapMs" value="800" inputmode="numeric"></div></div>
+<div class="row"><div><div class="lab">打法</div><select class="inp" id="modeSel"><option value="single">单锁（寄售列表挑最便宜）</option><option value="fast">快捷（fastOrderNew）</option></select></div></div>
+</div>
+<div class="card"><div class="cardhead"><span class="ic">▦</span><span class="ct">账号</span><span class="rt">只存手机本机</span></div>
+<input class="inp" id="account" placeholder="手机号" inputmode="tel">
+<input class="inp" id="password" type="password" placeholder="登录密码">
+<input class="inp" id="payPassword" type="password" placeholder="支付密码(选填, 填了锁到自动支付, 只存本机)">
+<div class="row"><button class="bred" id="btnLogin">登录</button><button class="blight" id="btnLogout">退出</button></div></div>
+<div class="card"><div class="cardhead"><span class="ic">⬢</span><span class="ct">支付链接</span><span class="rt">锁到自动生成</span></div>
+<input class="inp" id="payLink" placeholder="锁到后显示汇付收银台链接">
+<div class="row"><button class="blight" id="btnCopy">复制链接</button><button class="bred" id="btnOpen">打开付款</button></div></div>
+<div class="logcard"><div class="loghead"><b>运行日志</b><span class="live">LIVE</span></div><div id="logView"></div></div>
+</div>
+<div class="bottom"><button class="bred big" id="btnStart">▶ 开始捡漏</button>
+<div class="row"><button class="bdark" id="btnStop">停止</button></div>
+<div class="hint">锁到出支付链接手动付 · 填支付密码则自动付 · 连打不停</div></div>
+<script>
+// XQ艺术 二级捡漏 单标签 (照GOAT/火兔格式) https://h5.fxq.art/#/
+// 源码实证: 分区活动市场goods_type=2/秒转1/实物1; 系列/index/getSeries?type=10; 藏品/market/market/getMarketList{goods_type,page,list_rows,series_id,add_deal_num,new:1,price} min_price地板
+// 寄售/market/market/getMarketGoodsListByGoodsId{id,type,page,sort:"price",order:"asc"}->data.list; 单锁/order/pay/CreateMarketOrder{market_goods_id,pay_type:4,pay_way:"huifu"}
+// 快捷/order/pay/fastOrderNew{goods_id,key,pay_way}(key来自/market/market/marketGoodsDetail{id,type}); 支付/order/pay/doPay order_type=2出汇付链接
+// batchBuy批量接口源码无调用点参数未实证不用; 市场接口需登录(未登录401); api 5秒超时; 参数点按钮预抓
+var API="https://api.fxq.art/api";
+var $=function(i){return document.getElementById(i)};
+function pad(n){n=String(n);return n.length<2?"0"+n:n}
+function clock(){var d=new Date();$("clock").textContent=pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())}
+clock();setInterval(clock,500);
+var logLines=[];
+function log(s){var d=new Date();logLines.push(pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())+"."+("00"+d.getMilliseconds()).slice(-3)+" "+s);if(logLines.length>300)logLines.shift();$("logView").textContent=logLines.slice().reverse().join("\n")}
+function num(v,d){var x=parseFloat(v);return isNaN(x)?d:x}
+["account","password","payPassword","targetPrice","qty","gapMs"].forEach(function(k){var v=localStorage.getItem("fxqlock_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("fxqlock_"+k,$(k).value)}});
+var TOKEN=localStorage.getItem("fxq_token")||"",RUNNING=false,STOP=false,GOODS=[],CFG={};
+function setOnline(on){$("statusView").textContent=on?"● 在线":"● 离线";$("statusView").style.color=on?"#1e8e3e":"#c92a2a"}
+async function api(path,body){
+  var h={"Content-Type":"application/json"};if(TOKEN)h.token=TOKEN;
+  var c=new AbortController();var timer=setTimeout(function(){c.abort()},5000);
+  try{var r=await fetch(API+path,{method:"POST",headers:h,body:JSON.stringify(body||{}),signal:c.signal});
+    var t=await r.text();var d=null;try{d=JSON.parse(t)}catch(e){}
+    return{status:r.status,data:d,text:t.slice(0,2000)}}
+  catch(e){return{status:-99,data:null,text:"网络错误/超时 "+e.message}}
+  finally{clearTimeout(timer)}
+}
+function apiOk(r){return r.data&&(r.data.code===1||r.data.code==="1")}
+function apiMsg(r){return r.data?String(r.data.msg||r.data.message||""):(r.text||"")}
+function rowsOf(r){var d=r.data&&r.data.data;if(Array.isArray(d))return d;if(d&&(d.data||d.list))return d.data||d.list;return[]}
+async function login(){
+  var r=await api("/user/login",{account:(CFG.account||$("account").value.trim()),password:(CFG.password||$("password").value)});
+  if(!apiOk(r)){log("登录失败 code="+(r.data&&r.data.code)+" "+apiMsg(r));return false}
+  var d=r.data.data||{};TOKEN=d.token||d.access_token||(d.userinfo&&d.userinfo.token)||"";
+  if(!TOKEN){log("登录返回没token "+r.text.slice(0,200));return false}
+  localStorage.setItem("fxq_token",TOKEN);setOnline(true);log("登录成功");return true;
+}
+async function loadSeries(){
+  var r=await api("/index/getSeries?type=10",{});var rows=rowsOf(r);
+  var sel=$("seriesSel");sel.innerHTML='<option value="">全部区</option>';
+  rows.forEach(function(s){var o=document.createElement("option");o.value=s.series_id||s.id||"";o.textContent=s.series_name||s.name||o.value;sel.appendChild(o)});
+  log("系列共"+rows.length);
+}
+async function loadGoods(){
+  var gt=parseInt($("zoneSel").value)||2,sid=$("seriesSel").value;
+  var r=await api("/market/market/getMarketList",{goods_type:gt,page:1,list_rows:50,series_id:sid?parseInt(sid):null,add_deal_num:true,"new":1,price:null});
+  if(!apiOk(r)){log("拉藏品失败 code="+(r.data&&r.data.code)+" "+apiMsg(r));return false}
+  GOODS=rowsOf(r).slice().sort(function(a,b){return (num(a.min_price,1e18))-(num(b.min_price,1e18))});
+  var sel=$("goodsSel");sel.innerHTML="";
+  GOODS.forEach(function(g,i){var o=document.createElement("option");o.value=i;o.textContent=(g.name||g.goods_name||g.title||"")+" 地板¥"+(g.min_price!=null?g.min_price:"--")+" id="+(g.id||g.goods_id);sel.appendChild(o)});
+  log("藏品共"+GOODS.length+"件"+(GOODS.length?" 最低地板 "+GOODS[0].name+" ¥"+GOODS[0].min_price:""));
+  if(GOODS.length)$("floorView").textContent="¥"+GOODS[0].min_price;
+  return GOODS.length>0;
+}
+function findLink(o){if(!o)return"";if(typeof o==="string")return/^https?:/.test(o)?o:"";for(var k in o){var v=findLink(o[k]);if(v)return v}return""}
+async function payOrder(sn,oid){
+  var body={pay_type:4,order_number:sn,order_type:2,pay_way:"huifu",pay_scene:"h5",returnurl:"https://h5.fxq.art/",pay_password:CFG.payPassword||""};
+  for(var a=0;a<4;a++){
+    if(a===2&&body.pay_password){body.pay_password="";log("支付密码没付成, 改空密码拿支付链接")}
+    var r=await api("/order/pay/doPay",body);var dd=(r.data&&r.data.data)||{};
+    log("doPay#"+(a+1)+" code="+(r.data&&r.data.code)+" "+apiMsg(r));
+    if(dd.balancePay){log("★★ 已支付");return}
+    var url=findLink(dd);if(url){$("payLink").value=url;log("支付链接 "+url);return}
+    await new Promise(function(res){setTimeout(res,1000)});
+  }
+  log("doPay没链接, 去H5订单手动付款 order_sn="+sn);
+}
+var CAPTCHA=["极验","拼图","滑块","验证码","captcha","人机","安全验证"];
+var LIMIT=["限购","已达上限","没有资格","无资格","实名","已购买"];
+function hasAny(s,w){s=String(s||"");for(var i=0;i<w.length;i++)if(s.indexOf(w[i])>=0)return w[i];return null}
+async function lockLoop(){
+  var got=0,sent=0,fails=0,freq=0,t0=Date.now(),latSum=0,firstRowLogged=false;
+  log("开始捡漏 "+CFG.name+" 目标≤¥"+CFG.target+" 数量"+CFG.qty+" 间隔"+CFG.gap+"ms 打法"+CFG.mode);
+  while(!STOP&&got<CFG.qty){
+    var shot=Date.now();sent++;
+    try{
+      var order=null;
+      if(CFG.mode==="fast"){
+        var info=await api("/market/market/marketGoodsDetail",{id:CFG.goodsId,type:CFG.goodsType});
+        var key=info.data&&info.data.data&&info.data.data.key;
+        var lst=await api("/market/market/getMarketGoodsListByGoodsId",{id:CFG.goodsId,type:CFG.goodsType,page:1,sort:"price",order:"asc"});
+        var rows=rowsOf(lst);var cheap=rows.length?num(rows[0].price!=null?rows[0].price:rows[0].min_price,NaN):NaN;
+        if(!isNaN(cheap))$("floorView").textContent="¥"+cheap;
+        if(isNaN(cheap)||cheap>CFG.target){log("#"+sent+" 地板¥"+(isNaN(cheap)?"--":cheap)+" 高于目标¥"+CFG.target+" 继续")}
+        else order=await api("/order/pay/fastOrderNew",{goods_id:CFG.goodsId,key:key,pay_way:"huifu"});
+      }else{
+        var lst2=await api("/market/market/getMarketGoodsListByGoodsId",{id:CFG.goodsId,type:CFG.goodsType,page:1,sort:"price",order:"asc"});
+        if(!apiOk(lst2)){fails++;log("#"+sent+" 拉寄售失败 code="+(lst2.data&&lst2.data.code)+" "+apiMsg(lst2)+" 已发"+sent+" 失败"+fails);order=null}
+        else{
+          var rows2=rowsOf(lst2);
+          if(rows2.length&&!firstRowLogged){firstRowLogged=true;log("寄售首行字段 "+Object.keys(rows2[0]).join(","))}
+          var hit=null;
+          for(var i=0;i<rows2.length;i++){var p=num(rows2[i].price!=null?rows2[i].price:(rows2[i].sale_price!=null?rows2[i].sale_price:rows2[i].min_price),NaN);if(!isNaN(p)&&p<=CFG.target){hit=rows2[i];hit._p=p;break}}
+          if(rows2.length){var fp=num(rows2[0].price!=null?rows2[0].price:rows2[0].min_price,NaN);if(!isNaN(fp))$("floorView").textContent="¥"+fp}
+          if(!hit)log("#"+sent+" 寄售"+rows2.length+"件 无≤¥"+CFG.target+" 继续");
+          else{log("#"+sent+" 命中 ¥"+hit._p+" market_goods_id="+(hit.id||hit.market_goods_id)+" 下单");order=await api("/order/pay/CreateMarketOrder",{market_goods_id:hit.id||hit.market_goods_id,pay_type:4,pay_way:"huifu"})}
+        }
+      }
+      latSum+=Date.now()-shot;
+      if(order){
+        var code=order.data&&order.data.code,msg=apiMsg(order);
+        if(apiOk(order)){
+          var d=order.data.data||{};got++;$("gotView").textContent=got;
+          log("★★ 锁到第"+got+"件 order_sn="+(d.order_sn||d.order_number)+" order_id="+d.order_id);
+          await payOrder(d.order_sn||d.order_number,d.order_id);
+        }else{
+          fails++;
+          var isFreq=order.status===403||order.status===429||/频繁|太火爆|稍后再试|重复/.test(msg);
+          if(isFreq)freq++;
+          log("下单失败 code="+code+" "+msg+" 已发"+sent+" 失败"+fails+" 频繁"+freq);
+          if(code===401||code==="401"){log("登录失效重登");await login()}
+          if(hasAny(msg,CAPTCHA)){log("碰到验证码停, 手动去H5过验证");break}
+          if(hasAny(msg,LIMIT)){log("限购/资格停");break}
+          if(isFreq)await new Promise(function(res){setTimeout(res,1000)});
+        }
+      }
+    }catch(e){fails++;log("网络错误 "+e.message+" 已发"+sent+" 失败"+fails)}
+    if(sent%20===0){var sec=(Date.now()-t0)/1000;log("统计 已发"+sent+" 失败"+fails+" 频繁"+freq+" 均速"+(sent/sec).toFixed(2)+"发/秒 均延"+Math.round(latSum/sent)+"ms 用时"+sec.toFixed(1)+"s")}
+    var wait=CFG.gap-(Date.now()-shot);
+    if(wait>0&&!STOP)await new Promise(function(res){setTimeout(res,wait)});
+  }
+  RUNNING=false;log("捡漏结束 锁到"+got+" 已发"+sent+" 失败"+fails+" 频繁"+freq);
+}
+$("btnLogin").onclick=async function(){CFG={account:$("account").value.trim(),password:$("password").value};if(await login()){await loadSeries();await loadGoods()}};
+$("zoneSel").onchange=function(){if(TOKEN)loadGoods()};
+$("seriesSel").onchange=function(){if(TOKEN)loadGoods()};
+$("btnLogout").onclick=function(){STOP=true;RUNNING=false;TOKEN="";localStorage.removeItem("fxq_token");setOnline(false);log("已退出(真停)")};
+$("btnStart").onclick=async function(){
+  if(RUNNING){log("已在捡漏, 先点停止");return}
+  var g=GOODS[parseInt($("goodsSel").value)];
+  CFG={account:$("account").value.trim(),password:$("password").value,payPassword:$("payPassword").value,
+    goodsId:g?(g.id||g.goods_id):0,goodsType:parseInt($("zoneSel").value)||2,name:g?(g.name||g.goods_name):"",
+    target:num($("targetPrice").value,NaN),qty:parseInt($("qty").value)||1,gap:Math.max(100,parseInt($("gapMs").value)||800),mode:$("modeSel").value};
+  if(!CFG.goodsId){log("没选藏品, 先登录拉藏品");return}
+  if(isNaN(CFG.target)){log("没填目标价");return}
+  if(!confirm("确认捡漏\n"+CFG.name+" ≤¥"+CFG.target+" x"+CFG.qty+"\n间隔"+CFG.gap+"ms 打法"+CFG.mode))return;
+  STOP=false;RUNNING=true;
+  if(!TOKEN&&!await login()){RUNNING=false;return}
+  lockLoop();
+};
+$("btnStop").onclick=function(){STOP=true;log("已停止(真停)")};
+$("btnCopy").onclick=function(){$("payLink").select();document.execCommand("copy");log("支付链接已复制")};
+$("btnOpen").onclick=function(){if($("payLink").value)window.open($("payLink").value)};
+log("就绪 先登录拉分区藏品, 选藏品填目标价开始捡漏");
+</script></body></html>
