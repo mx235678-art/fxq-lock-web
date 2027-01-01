@@ -85,7 +85,7 @@ async function loadSeries(){
 }
 async function loadGoods(){
   var gt=parseInt($("zoneSel").value)||2,sid=$("seriesSel").value;
-  var r=await api("/market/market/getMarketList",{goods_type:gt,page:1,list_rows:50,series_id:sid?parseInt(sid):null,add_deal_num:true,"new":1,price:null});
+  var r=await api("/market/market/getMarketList",{goods_type:gt,page:1,list_rows:50,series_id:sid?parseInt(sid):1,add_deal_num:true,"new":1,price:null});
   if(!apiOk(r)){log("拉藏品失败 code="+(r.data&&r.data.code)+" "+apiMsg(r));return false}
   GOODS=rowsOf(r).slice().sort(function(a,b){return (num(a.min_price,1e18))-(num(b.min_price,1e18))});
   var sel=$("goodsSel");sel.innerHTML="";
